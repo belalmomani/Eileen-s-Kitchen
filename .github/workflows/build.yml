@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Play Release
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -8,8 +8,29 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.9 }
-      - run: gradle assembleRelease --no-daemon
+        with: { gradle-version: 8.11.1 }
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=yes" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_B64 غير موجود في Secrets — سيُوقَّع الملف بمفتاح تجريبي ولن تقبله Google Play."
+            echo "SIGNED=no" >> "$GITHUB_ENV"
+          fi
+      - name: Build AAB + APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle bundleRelease assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SIGNED == 'yes' && 'EileensKitchen-PlayStore-AAB' || 'TEST-ONLY-debug-signed-AAB' }}
+          path: app/build/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v4
         with:
           name: EileensKitchen-APK

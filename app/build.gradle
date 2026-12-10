@@ -1,19 +1,42 @@
 plugins { id 'com.android.application' }
+
+// مفتاح التوقيع يأتي من GitHub Secrets فقط (لا يُحفظ داخل المشروع)
+def ksPath = System.getenv('KEYSTORE_PATH')
+def hasKs = (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists())
+
 android {
     namespace 'com.eileenskitchen.app'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId "com.eileenskitchen.app"
         minSdk 24
-        targetSdk 34
+        targetSdk 36          // Google Play يشترط 36 للتطبيقات الجديدة منذ 31 أغسطس 2026
         versionCode 1
         versionName "1.0"
     }
-    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    signingConfigs {
+        release {
+            if (hasKs) {
+                storeFile file(ksPath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // بدون مفتاح الرفع يُوقَّع بمفتاح debug للتجربة فقط (Google Play سيرفضه)
+            signingConfig = hasKs ? signingConfigs.release : signingConfigs.debug
+        }
+    }
     lint { abortOnError false; checkReleaseBuilds false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.core:core:1.15.0"
     implementation "androidx.browser:browser:1.8.0"
     implementation "androidx.work:work-runtime:2.9.1"
 }
