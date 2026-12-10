@@ -11,3 +11,9 @@
 5) فعّل "Play App Signing" عند أول رفع (افتراضي). مفتاح الرفع هذا قابل لإعادة التعيين من Google إن ضاع.
 
 عند كل إصدار جديد: ارفع versionCode في app/build.gradle (1 ← 2 ← 3 ...).
+
+==== مهم جدًا: ثبات التوقيع ====
+- مفتاح الرفع يُنشأ مرة واحدة فقط. بعد أن تضيف الأسرار الأربعة لا تشغّل "Create Upload Keystore" مرة ثانية (الملف نفسه يرفض ذلك).
+- احفظ نسخة من upload-keystore.jks و secrets-to-add.txt خارج GitHub (الـ Artifact يُحذف بعد يوم).
+- كل بناء يطبع بصمة المفتاح في ملخص التشغيل (Summary). يجب أن تكون نفسها في كل إصدار.
+- إذا ضاع المفتاح: Play Console ← Setup ← App signing ← Request upload key reset، وارفع upload_certificate.pem الخاص بالمفتاح الجديد.

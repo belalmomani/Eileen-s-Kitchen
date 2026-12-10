@@ -9,18 +9,25 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.11.1 }
-      - name: Prepare signing key
+      - name: Prepare signing key (يفشل عمدًا إن لم يوجد مفتاح الرفع)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
-            echo "SIGNED=yes" >> "$GITHUB_ENV"
-          else
-            echo "::warning::KEYSTORE_B64 غير موجود في Secrets — سيُوقَّع الملف بمفتاح تجريبي ولن تقبله Google Play."
-            echo "SIGNED=no" >> "$GITHUB_ENV"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::أسرار التوقيع غير موجودة (KEYSTORE_B64 / KEYSTORE_PASSWORD / KEY_ALIAS). لن يُبنى ملف بمفتاح عشوائي لأن كل بناء سيحمل توقيعًا مختلفًا ولن تقبله Google Play كتحديث."
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+          {
+            echo "### بصمة مفتاح التوقيع المستخدم"
+            echo "قارنها ببصمة مفتاح الرفع في Play Console ← Setup ← App signing. يجب أن تكون **نفسها في كل إصدار**."
+            echo '```'
+            keytool -list -v -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Build AAB + APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -35,7 +42,7 @@ jobs:
           exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.SIGNED == 'yes' && 'EileensKitchen-PlayStore-AAB' || 'TEST-ONLY-debug-signed-AAB' }}
+          name: EileensKitchen-PlayStore-AAB
           path: app/build/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v4
         with:
