@@ -26,7 +26,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle bundleRelease assembleRelease --no-daemon
+        run: |
+          for i in 1 2 3; do
+            if gradle bundleRelease assembleRelease --no-daemon --stacktrace; then exit 0; fi
+            echo "::warning::المحاولة $i فشلت (غالبًا انقطاع شبكة مؤقت). إعادة المحاولة بعد 40 ثانية..."
+            sleep 40
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.SIGNED == 'yes' && 'EileensKitchen-PlayStore-AAB' || 'TEST-ONLY-debug-signed-AAB' }}
